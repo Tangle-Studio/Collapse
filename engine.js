@@ -56,7 +56,10 @@ class QuantumNarrativeEngine {
     }
 
     init() {
-        this.loadNode('start');
+        this.loadNode(location.hash === '#airlock' ? 'atom_100' : 'start');
+        window.addEventListener('hashchange', () => {
+            if (location.hash === '#airlock') this.loadNode('atom_100');
+        });
 
         this.resetBtn.addEventListener('click', () => this.confirmRestart());
         this.mapBtn.addEventListener('click', () => this.toggleMap(true));
@@ -75,6 +78,9 @@ class QuantumNarrativeEngine {
         const node = this.data[nodeId];
         if (!node) return;
 
+        if (location.hash === '#airlock' && nodeId !== 'atom_100') {
+            history.replaceState(null, '', location.pathname + location.search);
+        }
         this.currentState = node;
         if (nodeId.startsWith('atom_')) {
             this.observedAtoms.add(nodeId);
@@ -84,12 +90,52 @@ class QuantumNarrativeEngine {
             this.isRealityConfirmed = true;
         }
 
-        this.renderNode(node);
+        if (node.airlock) this.renderAirlock(node, '도착');
+        else this.renderNode(node);
         this.updateIndicators(node);
         this.saveState();
     }
 
+    renderAirlock(node, scene) {
+        const viewport = this.storyViewport;
+        viewport.replaceChildren();
+        viewport.classList.add('airlock-story');
+        this.actionButtons.replaceChildren();
+        const heading = document.createElement('h1');
+        heading.textContent = node.title;
+        heading.tabIndex = -1;
+        const passage = document.createElement('p');
+        passage.textContent = scene === '도착' ? node.content : node.airlock[scene];
+        viewport.append(heading, passage);
+
+        const addAction = (label, nextScene) => {
+            const button = document.createElement('button');
+            button.textContent = label;
+            button.onclick = () => this.renderAirlock(node, nextScene);
+            this.actionButtons.append(button);
+        };
+
+        if (scene === '도착') {
+            addAction('에어락 안쪽 문 열기', '상자');
+        } else if (scene === '끝') {
+            this.renderActions(node.id, [{ text: '첫 화면으로', next: 'start' }, ...node.actions]);
+        } else {
+            const object = document.getElementById('airlock-objects').content;
+            const props = { '상자': 'parcel', '밸브': 'valve', '명함': 'card' };
+            const prop = object.querySelector('[data-prop="' + props[scene] + '"]').cloneNode(true);
+            viewport.append(prop);
+            if (scene === '명함') {
+                addAction('밸브 끼우기', '끝');
+            } else {
+                prop.onclick = () => this.renderAirlock(node, scene === '상자' ? '밸브' : '명함');
+            }
+        }
+        viewport.parentElement.scrollTop = 0;
+        heading.focus({ preventScroll: true });
+    }
+
     renderNode(node) {
+        this.storyViewport.classList.remove('airlock-story');
         this.storyViewport.classList.remove('fade-in');
         void this.storyViewport.offsetWidth;
         this.storyViewport.classList.add('fade-in');
@@ -135,16 +181,18 @@ class QuantumNarrativeEngine {
     collapseSuperposition() {
         if (!this.currentState.superpositions) return;
 
+        const observedState = this.currentState;
+        for (const button of this.actionButtons.children) button.disabled = true;
         this.storyViewport.classList.add('collapse-effect');
         document.getElementById('app-container').style.animation = 'noiseMovement 0.1s infinite';
 
         setTimeout(() => {
-            const randomIdx = Math.floor(Math.random() * this.currentState.superpositions.length);
-            const selected = this.currentState.superpositions[randomIdx];
-
             this.storyViewport.classList.remove('collapse-effect');
             document.getElementById('app-container').style.animation = '';
 
+            if (this.currentState !== observedState) return;
+            const randomIdx = Math.floor(Math.random() * observedState.superpositions.length);
+            const selected = observedState.superpositions[randomIdx];
             const node = {
                 title: this.currentState.title,
                 content: this.currentState.content + "\n\n" + selected.text,

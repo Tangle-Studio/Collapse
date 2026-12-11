@@ -484,3 +484,127 @@ footer {
         font-size: 1rem;
     }
 }
+
+/* A single pool of warm light follows the objects through the airlock. */
+#story-viewport:has(.airlock-story) {
+    mask-image: none;
+}
+#narrative-content.airlock-story {
+    max-width: 640px;
+    margin-inline: auto;
+    padding: 8px 4px 22px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.airlock-story h1:focus { outline: none; }
+.airlock-story p { line-height: 1.75; }
+.airlock-object, .airlock-card {
+    width: min(100%, 360px);
+    max-width: none;
+    display: block;
+    margin: 20px auto 2px;
+    padding: 0;
+    border: 1px solid #615543;
+    border-radius: 10px;
+    white-space: normal;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 45% 0%, #4b4334 0%, #22201d 60%, #151516 100%);
+    color: #f3dfba;
+}
+.airlock-object:hover, .airlock-object:focus-visible {
+    background: radial-gradient(ellipse at 45% 0%, #58503e, #24211c 70%, #161516);
+    color: #fff1d6;
+    border-color: #eac181;
+    box-shadow: none;
+    transform: none;
+}
+.airlock-object:focus-visible { outline: 2px solid #ffe0a4; outline-offset: 2px; }
+.airlock-display, .airlock-card {
+    display: grid;
+    place-items: center;
+    min-height: clamp(94px, 16vh, 150px);
+}
+.object-action {
+    display: block;
+    padding: 10px;
+    border-top: 1px solid #615543;
+    font-size: .9rem;
+    letter-spacing: .03em;
+}
+.parcel-lid {
+    position: relative;
+    width: 122px;
+    height: 62px;
+    border: 1px solid #806242;
+    border-radius: 2px 4px 5px 2px;
+    background: linear-gradient(90deg, transparent 40%, #c6a573 40% 58%, transparent 58%),
+                linear-gradient(175deg, #b49062 10%, #846445 85%);
+    box-shadow: 1px 7px 0 #684b32, 8px 16px 18px #110f0dad;
+    transform: rotate(-5deg);
+}
+.parcel-lid::after {
+    content: '';
+    position: absolute;
+    inset: 49% 0 auto;
+    border-top: 1px solid #5a4128aa;
+}
+.brass-valve {
+    position: relative;
+    width: 112px;
+    height: 26px;
+    border-radius: 4px;
+    background: linear-gradient(#66421e, #eed198 25%, #bc9153 51%, #6c4b27 80%, #49311e);
+    transform: rotate(-12deg);
+    box-shadow: 3px 12px 15px #13100d;
+}
+.brass-valve::before, .brass-valve::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    height: 32px;
+    width: 20px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(100deg, #70552f 0 2px, #cba771 3px 5px);
+}
+.brass-valve::before { left: 0; }
+.brass-valve::after { right: 0; }
+.brass-valve i {
+    position: absolute;
+    left: 34px;
+    bottom: 6px;
+    width: 40px;
+    height: 30px;
+    border-radius: 7px 7px 12px 12px;
+    border-top: 7px solid #d4b67e;
+    background: linear-gradient(90deg, #74502b, #c9a16a, #775730);
+}
+.airlock-card { padding: 14px; }
+.workshop-card {
+    position: relative;
+    width: min(205px, 92%);
+    padding: 12px 20px;
+    color: #302c25;
+    text-align: left;
+    background: radial-gradient(ellipse at 110% 0%, #aa957194, transparent 55%), #e2d4b9;
+    box-shadow: 2px 6px 12px #110f0db0;
+    transform: rotate(-4deg);
+    font-family: Georgia, 'Batang', serif;
+    line-height: 1.4;
+}
+.workshop-card span, .workshop-card small { display: block; font-size: .72rem; }
+.workshop-card strong {
+    display: block;
+    font-size: 1.65rem;
+    letter-spacing: .13em;
+    margin-block: 3px 6px;
+    border-bottom: 1px solid #716252;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .airlock-card .workshop-card { animation: uncover-card .45s ease-out; }
+    @keyframes uncover-card {
+        from { opacity: .2; transform: translateY(7px) rotate(-1deg); }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #narrative-content.airlock-story, #app-container:has(.airlock-story) .quantum-pulse { animation: none; }
+}

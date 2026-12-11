@@ -62,6 +62,24 @@
         </footer>
     </div>
 
+    <template id="airlock-objects">
+        <button type="button" class="airlock-object" data-prop="parcel">
+            <span class="airlock-display" aria-hidden="true"><span class="parcel-lid"></span></span>
+            <span class="object-action">상자 열기</span>
+        </button>
+        <button type="button" class="airlock-object" data-prop="valve">
+            <span class="airlock-display" aria-hidden="true"><span class="brass-valve"><i></i></span></span>
+            <span class="object-action">밸브 들어 올리기</span>
+        </button>
+        <figure class="airlock-card" data-prop="card">
+            <div class="workshop-card">
+                <span>서울 · 을지로</span>
+                <strong>을지철공소</strong>
+                <small>선반 가공 &nbsp;·&nbsp; 황동 부품</small>
+            </div>
+        </figure>
+    </template>
+
     <script src="story_data.js"></script>
     <script src="engine.js"></script>
 </body>
