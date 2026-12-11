@@ -56,9 +56,10 @@ class QuantumNarrativeEngine {
     }
 
     init() {
-        this.loadNode(location.hash === '#airlock' ? 'atom_100' : 'start');
+        if (location.hash === '#airlock') this.loadNode('atom_100', { standalone: true });
+        else this.loadNode('start');
         window.addEventListener('hashchange', () => {
-            if (location.hash === '#airlock') this.loadNode('atom_100');
+            if (location.hash === '#airlock') this.loadNode('atom_100', { standalone: true });
         });
 
         this.resetBtn.addEventListener('click', () => this.confirmRestart());
@@ -74,7 +75,7 @@ class QuantumNarrativeEngine {
         localStorage.setItem('vortex_confirmed', this.isRealityConfirmed);
     }
 
-    loadNode(nodeId) {
+    loadNode(nodeId, { standalone = false } = {}) {
         const node = this.data[nodeId];
         if (!node) return;
 
@@ -82,7 +83,7 @@ class QuantumNarrativeEngine {
             history.replaceState(null, '', location.pathname + location.search);
         }
         this.currentState = node;
-        if (nodeId.startsWith('atom_')) {
+        if (!standalone && nodeId.startsWith('atom_')) {
             this.observedAtoms.add(nodeId);
             if (this.history[this.history.length - 1] !== nodeId) {
                 this.history.push(nodeId);
@@ -90,13 +91,13 @@ class QuantumNarrativeEngine {
             this.isRealityConfirmed = true;
         }
 
-        if (node.airlock) this.renderAirlock(node, '도착');
+        if (node.airlock) this.renderAirlock(node, '도착', standalone);
         else this.renderNode(node);
         this.updateIndicators(node);
         this.saveState();
     }
 
-    renderAirlock(node, scene) {
+    renderAirlock(node, scene, standalone) {
         const viewport = this.storyViewport;
         viewport.replaceChildren();
         viewport.classList.add('airlock-story');
@@ -108,27 +109,23 @@ class QuantumNarrativeEngine {
         passage.textContent = scene === '도착' ? node.content : node.airlock[scene];
         viewport.append(heading, passage);
 
-        const addAction = (label, nextScene) => {
-            const button = document.createElement('button');
-            button.textContent = label;
-            button.onclick = () => this.renderAirlock(node, nextScene);
-            this.actionButtons.append(button);
-        };
+        if (scene === '명함') {
+            viewport.append(document.getElementById('airlock-card').content.cloneNode(true));
+        }
 
-        if (scene === '도착') {
-            addAction('에어락 안쪽 문 열기', '상자');
-        } else if (scene === '끝') {
-            this.renderActions(node.id, [{ text: '첫 화면으로', next: 'start' }, ...node.actions]);
+        const home = { text: '첫 화면으로', next: 'start' };
+        if (scene === '끝') {
+            this.renderActions(node.id, standalone ? [home] : [...node.actions, home]);
         } else {
-            const object = document.getElementById('airlock-objects').content;
-            const props = { '상자': 'parcel', '밸브': 'valve', '명함': 'card' };
-            const prop = object.querySelector('[data-prop="' + props[scene] + '"]').cloneNode(true);
-            viewport.append(prop);
-            if (scene === '명함') {
-                addAction('밸브 끼우기', '끝');
-            } else {
-                prop.onclick = () => this.renderAirlock(node, scene === '상자' ? '밸브' : '명함');
-            }
+            const stages = {
+                '도착': ['에어락 안쪽 문 열기', '상자'],
+                '상자': ['상자 열기', '밸브'],
+                '밸브': ['밸브 들어 올리기', '명함'],
+                '명함': ['밸브 끼우기', '끝']
+            };
+            const [text, next] = stages[scene];
+            const advance = { text, onSelect: () => this.renderAirlock(node, next, standalone) };
+            this.renderActions(node.id, standalone ? [advance, { text: '단편 닫기', next: 'start' }] : [advance]);
         }
         viewport.parentElement.scrollTop = 0;
         heading.focus({ preventScroll: true });
@@ -168,10 +165,12 @@ class QuantumNarrativeEngine {
             }
 
             btn.onclick = () => {
-                if (action.type === 'collapse') {
+                if (action.onSelect) {
+                    action.onSelect();
+                } else if (action.type === 'collapse') {
                     this.collapseSuperposition();
                 } else if (action.next) {
-                    this.loadNode(action.next);
+                    this.loadNode(action.next, { standalone: nodeId === 'start' && action.next === 'atom_100' });
                 }
             };
             this.actionButtons.appendChild(btn);
