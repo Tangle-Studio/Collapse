@@ -117,6 +117,10 @@ class QuantumNarrativeEngine {
         this.renderNode({ id: node.id, title: node.title, content, actions });
         this.storyViewport.parentElement.scrollTop = 0;
         const heading = this.storyViewport.querySelector('h1');
+        if (scene === '밸브') {
+            const valve = document.getElementById('airlock-valve');
+            heading.after(valve.content.firstElementChild.cloneNode(true));
+        }
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
     }

@@ -489,3 +489,11 @@ footer {
 @media (prefers-reduced-motion: reduce) {
     #narrative-content.fade-in, #action-buttons .quantum-pulse { animation: none; }
 }
+
+.airlock-valve {
+    display: block;
+    width: clamp(11.5rem, 26vw, 14.5rem);
+    max-width: 100%;
+    height: auto;
+    margin: 0 0 .6rem;
+}
