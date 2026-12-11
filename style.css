@@ -485,20 +485,7 @@ footer {
     }
 }
 
-#story-viewport:has(.airlock-story) { mask-image: none; }
-.airlock-story h1:focus { outline: none; }
-.workshop-card {
-    width: fit-content;
-    max-width: 100%;
-    margin: 1.25rem 0 0;
-    padding: .25rem 1.25rem;
-    border-inline-start: 2px solid var(--accent-color);
-    color: var(--text-primary);
-    white-space: normal;
-}
-.workshop-card strong, .workshop-card span, .workshop-card small { display: block; }
-.workshop-card strong { color: #fff; letter-spacing: .08em; font-size: 1.2rem; }
-.workshop-card span, .workshop-card small { color: var(--text-secondary); font-size: .8rem; }
+#narrative-content h1[tabindex="-1"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
-    #narrative-content.airlock-story, #app-container:has(.airlock-story) .quantum-pulse { animation: none; }
+    #narrative-content.fade-in, #action-buttons .quantum-pulse { animation: none; }
 }

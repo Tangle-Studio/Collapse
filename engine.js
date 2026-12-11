@@ -98,24 +98,11 @@ class QuantumNarrativeEngine {
     }
 
     renderAirlock(node, scene, standalone) {
-        const viewport = this.storyViewport;
-        viewport.replaceChildren();
-        viewport.classList.add('airlock-story');
-        this.actionButtons.replaceChildren();
-        const heading = document.createElement('h1');
-        heading.textContent = node.title;
-        heading.tabIndex = -1;
-        const passage = document.createElement('p');
-        passage.textContent = scene === '도착' ? node.content : node.airlock[scene];
-        viewport.append(heading, passage);
-
-        if (scene === '명함') {
-            viewport.append(document.getElementById('airlock-card').content.cloneNode(true));
-        }
-
+        const content = scene === '도착' ? node.content : node.airlock[scene];
+        let actions;
         const home = { text: '첫 화면으로', next: 'start' };
         if (scene === '끝') {
-            this.renderActions(node.id, standalone ? [home] : [...node.actions, home]);
+            actions = standalone ? [home] : [...node.actions, home];
         } else {
             const stages = {
                 '도착': ['에어락 안쪽 문 열기', '상자'],
@@ -125,14 +112,16 @@ class QuantumNarrativeEngine {
             };
             const [text, next] = stages[scene];
             const advance = { text, onSelect: () => this.renderAirlock(node, next, standalone) };
-            this.renderActions(node.id, standalone ? [advance, { text: '단편 닫기', next: 'start' }] : [advance]);
+            actions = standalone ? [advance, { text: '단편 닫기', next: 'start' }] : [advance];
         }
-        viewport.parentElement.scrollTop = 0;
+        this.renderNode({ id: node.id, title: node.title, content, actions });
+        this.storyViewport.parentElement.scrollTop = 0;
+        const heading = this.storyViewport.querySelector('h1');
+        heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
     }
 
     renderNode(node) {
-        this.storyViewport.classList.remove('airlock-story');
         this.storyViewport.classList.remove('fade-in');
         void this.storyViewport.offsetWidth;
         this.storyViewport.classList.add('fade-in');
