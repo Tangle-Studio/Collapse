@@ -23,6 +23,7 @@ body {
     line-height: 1.6;
     overflow: hidden;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -108,7 +109,7 @@ header {
     overflow-y: auto;
     padding-right: 10px;
     margin-bottom: 30px;
-    mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+    min-height: 0;
 }
 
 #story-viewport::-webkit-scrollbar {
@@ -156,7 +157,9 @@ button {
     font-weight: 600;
     font-size: 0.9rem;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    text-transform: uppercase;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    min-height: 44px;
 }
 
 button:hover {
@@ -170,7 +173,7 @@ button:hover {
     border-color: var(--text-secondary);
     color: var(--text-secondary);
     font-size: 0.7rem;
-    opacity: 0.5;
+    opacity: 1;
 }
 
 .secondary-btn:hover {
@@ -181,7 +184,7 @@ button:hover {
 }
 
 .fade-in {
-    animation: fadeIn 1.2s ease-out forwards;
+    animation: fadeIn .45s ease-out forwards;
 }
 
 @keyframes fadeIn {
@@ -239,82 +242,69 @@ button:hover {
     animation: pulse 2s infinite;
 }
 
-/* --- Entanglement Map Styles --- */
-#map-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(5, 5, 8, 0.9);
-    backdrop-filter: blur(40px);
-    z-index: 1000;
+/* Each solid marker records a visit. Dashed branches are untried actions. */
+dialog {
+    margin: auto;
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    color: var(--text-primary);
+    background: var(--surface);
+    width: min(94vw, 42rem);
+}
+dialog::backdrop { background: rgb(5 5 8 / 90%); backdrop-filter: blur(12px); }
+#quantum-modal { width: min(94vw, 28rem); }
+#map-overlay[open] {
     display: flex;
     flex-direction: column;
+    max-height: 86vh;
+    max-height: 86dvh;
+    padding: clamp(14px, 4vw, 32px);
+}
+#map-hud { display: flex; align-items: center; justify-content: space-between; }
+#map-hud h2 { font-size: 1.35rem; }
+#map-summary { margin: 12px 0 20px; font-size: .88rem; color: #b1c5cb; }
+#entanglement-map { overflow-y: auto; list-style: none; padding: 0 6px 0 12px; }
+.stop {
+    border-left: 1px solid #32646d;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
     align-items: center;
-    justify-content: center;
-    transition: opacity 0.5s ease, visibility 0.5s;
+    padding: 0 0 20px 18px;
 }
-
-#map-overlay.hidden {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-#entanglement-map {
-    width: 100%;
-    height: 100%;
-}
-
-#map-hud {
+.stop::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-color);
     position: absolute;
-    bottom: 50px;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 30px;
-    pointer-events: none;
+    left: -4.5px;
+    top: 18px;
 }
-
-#map-hud * {
-    pointer-events: all;
+.stop:first-child::before { background: #ff83dc; box-shadow: 0 0 12px #ff83dc; }
+#map-overlay button {
+    width: fit-content;
+    max-width: 100%;
+    text-transform: none;
+    text-align: left;
+    min-height: 44px;
+    padding: 6px 10px;
 }
-
-.map-title {
-    font-family: 'Outfit', sans-serif;
-    font-size: 0.7rem;
-    letter-spacing: 5px;
-    color: var(--accent-color);
-    text-shadow: var(--glow);
-    opacity: 0.6;
+.stop button { border: 0; border-radius: 8px; line-height: 1.55; }
+.stop .revisit { font-size: 1rem; }
+.stop .remove-stop { color: #b1c5cb; font-size: .8rem; }
+.taken, .untaken { grid-column: 1 / -1; font-size: .85rem; }
+.taken { margin: 0 10px 6px; }
+.stop .untaken {
+    margin: 4px 0 0 10px;
+    color: #b1c5cb;
+    border-left: 1px dashed #749298;
+    border-radius: 0 8px 8px 0;
+    max-width: calc(100% - 10px) !important;
 }
-
-/* Custom Modal Styles */
-#quantum-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#quantum-modal.hidden {
-    display: none;
-}
-
-.modal-backdrop {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(10px);
-}
+.stop button:hover { color: var(--bg-color); }
+button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
 .modal-content {
     position: relative;
@@ -322,8 +312,7 @@ button:hover {
     border: 1px solid var(--glass-border);
     padding: 40px;
     border-radius: 20px;
-    width: 90%;
-    max-width: 450px;
+    width: 100%;
     text-align: center;
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8), var(--glow);
     animation: modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -387,7 +376,7 @@ footer {
     display: flex;
     gap: 15px;
     margin-top: auto;
-    padding: 20px 40px 40px 40px;
+    padding: 16px 0 0;
     align-items: center;
 }
 
@@ -405,6 +394,7 @@ footer {
     #app-container {
         width: 100%;
         height: 100vh;
+        height: 100dvh;
         border-radius: 0;
         padding: 20px 15px;
         border: none;
@@ -454,25 +444,26 @@ footer {
     }
 
     footer {
-        padding: 15px 5px;
-        flex-direction: column;
+        padding: 10px 0 0;
+        flex-direction: row;
         gap: 10px;
     }
 
     footer .secondary-btn {
         width: 100%;
+        min-height: 44px;
         padding: 8px;
     }
 
     .footer-copyright {
-        margin: 10px auto 0 auto;
+        display: none;
         font-size: 0.6rem;
     }
 
     /* Modal Optimization */
     .modal-content {
         padding: 25px;
-        width: 95%;
+        width: 100%;
     }
 
     .modal-content h2 {
@@ -496,4 +487,19 @@ footer {
     max-width: 100%;
     height: auto;
     margin: 0 0 .6rem;
+}
+
+#narrative-content, dialog { word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-height: 650px) {
+    #app-container { height: 100vh; height: 100dvh; padding: 10px 14px; overflow-y: auto; }
+    header { margin-bottom: 10px; padding-bottom: 6px; }
+    #story-viewport { min-height: 11rem; margin-bottom: 10px; }
+    #action-buttons { gap: 6px; }
+    #narrative-content h1 { font-size: 1.45rem; margin-bottom: .55rem; }
+}
+@media (max-height: 510px) {
+    #story-viewport { flex: none; overflow: visible; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::after { animation: none !important; transition: none !important; }
 }

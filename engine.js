@@ -1,103 +1,108 @@
-class QuantumModal {
-    constructor() {
-        this.modal = document.getElementById('quantum-modal');
-        this.title = document.getElementById('modal-title');
-        this.body = document.getElementById('modal-body');
-        this.confirmBtn = document.getElementById('modal-confirm');
-        this.cancelBtn = document.getElementById('modal-cancel');
-    }
-
-    show(title, message, isDanger = false) {
-        return new Promise((resolve) => {
-            this.title.innerText = title;
-            this.body.innerText = message;
-            this.modal.classList.remove('hidden');
-
-            if (isDanger) {
-                this.confirmBtn.className = 'danger-btn';
-            } else {
-                this.confirmBtn.className = 'quantum-pulse';
-                this.confirmBtn.style.background = 'var(--accent-color)';
-                this.confirmBtn.style.color = 'var(--bg-color)';
-            }
-
-            const cleanup = (result) => {
-                this.modal.classList.add('hidden');
-                this.confirmBtn.onclick = null;
-                this.cancelBtn.onclick = null;
-                resolve(result);
-            };
-
-            this.confirmBtn.onclick = () => cleanup(true);
-            this.cancelBtn.onclick = () => cleanup(false);
-        });
-    }
-}
+const BOOKMARK = 'collapse.reading.v2';
+const BOOK_KEYS = [BOOKMARK, 'vortex_history', 'vortex_observed', 'vortex_confirmed'];
 
 class QuantumNarrativeEngine {
     constructor(data) {
         this.data = data;
-        this.currentState = null;
-        this.history = JSON.parse(localStorage.getItem('vortex_history') || '[]');
-        this.observedAtoms = new Set(JSON.parse(localStorage.getItem('vortex_observed') || '[]'));
-        this.isRealityConfirmed = localStorage.getItem('vortex_confirmed') === 'true';
-
         this.storyViewport = document.getElementById('narrative-content');
         this.actionButtons = document.getElementById('action-buttons');
         this.stateIndicator = document.getElementById('quantum-state');
-        this.coherenceIndicator = document.getElementById('coherence');
-        this.resetBtn = document.getElementById('reset-btn');
+        this.count = document.getElementById('coherence');
         this.mapBtn = document.getElementById('view-map-btn');
-        this.closeMapBtn = document.getElementById('close-map-btn');
-        this.mapOverlay = document.getElementById('map-overlay');
-
-        this.modal = new QuantumModal();
+        this.map = document.getElementById('map-overlay');
+        this.modal = document.getElementById('quantum-modal');
+        this.history = this.restore();
         this.init();
     }
 
+    restore() {
+        for (const key of [BOOKMARK, 'vortex_history']) {
+            try {
+                const entries = JSON.parse(localStorage.getItem(key));
+                if (!Array.isArray(entries)) continue;
+                return entries.map(item => typeof item === 'string' ? { id: item } : item)
+                    .filter(item => typeof item?.id === 'string' && item.id !== 'start' &&
+                        Object.hasOwn(this.data, item.id));
+            } catch { /* Older or unreadable data should not prevent reading. */ }
+        }
+        return [];
+    }
+
+    save() {
+        try {
+            localStorage.setItem(BOOKMARK, JSON.stringify(this.history));
+        } catch {
+            this.count.textContent = '저장 불가';
+        }
+    }
+
     init() {
-        if (location.hash === '#airlock') this.loadNode('atom_100', { standalone: true });
-        else this.loadNode('start');
-        window.addEventListener('hashchange', () => {
-            if (location.hash === '#airlock') this.loadNode('atom_100', { standalone: true });
-        });
-
-        this.resetBtn.addEventListener('click', () => this.confirmRestart());
-        this.mapBtn.addEventListener('click', () => this.toggleMap(true));
-        this.closeMapBtn.addEventListener('click', () => this.toggleMap(false));
-
-        this.quantumMap = new QuantumMap('entanglement-map', this.data);
+        const open = () => this.loadNode(location.hash === '#airlock' ? 'atom_100' : 'start',
+            { standalone: location.hash === '#airlock' });
+        open();
+        window.addEventListener('hashchange', open);
+        this.mapBtn.onclick = () => this.openMap();
+        document.getElementById('close-map-btn').onclick = () => this.map.close();
+        document.getElementById('reset-btn').onclick = () => {
+            this.confirm('독서 기록 초기화', '《붕괴》의 이어읽기와 선택 기록을 모두 지울까요?', () => {
+                try {
+                    for (const key of BOOK_KEYS) localStorage.removeItem(key);
+                } catch {
+                    this.count.textContent = '초기화 실패';
+                    return;
+                }
+                this.history = [];
+                this.loadNode('start');
+            });
+        };
     }
 
-    saveState() {
-        localStorage.setItem('vortex_history', JSON.stringify(this.history));
-        localStorage.setItem('vortex_observed', JSON.stringify(Array.from(this.observedAtoms)));
-        localStorage.setItem('vortex_confirmed', this.isRealityConfirmed);
+    confirm(title, message, onConfirm) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').textContent = message;
+        document.getElementById('modal-cancel').onclick = () => this.modal.close();
+        document.getElementById('modal-confirm').onclick = () => {
+            this.modal.close();
+            onConfirm();
+        };
+        this.modal.showModal();
     }
 
-    loadNode(nodeId, { standalone = false } = {}) {
+    loadNode(nodeId, { standalone = false, resume = false, via = null, echo } = {}) {
         const node = this.data[nodeId];
         if (!node) return;
-
-        if (location.hash === '#airlock' && nodeId !== 'atom_100') {
+        if (location.hash === '#airlock' && !standalone) {
             history.replaceState(null, '', location.pathname + location.search);
         }
+        clearTimeout(this.timer);
+        this.mapBtn.disabled = false;
+        this.storyViewport.classList.remove('collapse-effect');
+        document.getElementById('app-container').style.animation = '';
         this.currentState = node;
-        if (!standalone && nodeId.startsWith('atom_')) {
-            this.observedAtoms.add(nodeId);
-            if (this.history[this.history.length - 1] !== nodeId) {
-                this.history.push(nodeId);
-            }
-            this.isRealityConfirmed = true;
+        if (!standalone && nodeId !== 'start' && !resume) {
+            // Capture the branch at the time of this visit so a later reread cannot change it.
+            const inherited = via && echo === undefined ? this.history.at(-1)?.echo : null;
+            const chosen = Object.hasOwn(this.data.atom_252?.echoes || {}, nodeId) ? nodeId : echo || inherited;
+            this.history.push({ id: nodeId, via, echo: chosen || null });
         }
-
-        if (node.airlock) this.renderAirlock(node, '도착', standalone);
-        else this.renderNode(node);
-        this.updateIndicators(node);
-        this.saveState();
+        this.stateIndicator.textContent = standalone ? '단편' : node.superpositions ? '중첩' : '관측';
+        this.count.textContent = '기록 ' + this.history.length;
+        if (node.airlock) {
+            const scene = resume && this.history.at(-1)?.scene;
+            this.renderAirlock(node, Object.hasOwn(node.airlock, scene) ? scene : '도착', standalone);
+        } else {
+            const lastEcho = this.history.at(-1)?.echo;
+            const coda = node.echoes && Object.hasOwn(node.echoes, lastEcho) && node.echoes[lastEcho];
+            this.renderNode(coda ? { ...node, content: node.content + '\n\n' + coda } : node);
+            if (!standalone && nodeId !== 'start') this.save();
+        }
     }
 
     renderAirlock(node, scene, standalone) {
+        if (!standalone) {
+            this.history.at(-1).scene = scene;
+            this.save();
+        }
         const content = scene === '도착' ? node.content : node.airlock[scene];
         let actions;
         const home = { text: '첫 화면으로', next: 'start' };
@@ -115,59 +120,52 @@ class QuantumNarrativeEngine {
             actions = standalone ? [advance, { text: '단편 닫기', next: 'start' }] : [advance];
         }
         this.renderNode({ id: node.id, title: node.title, content, actions });
-        this.storyViewport.parentElement.scrollTop = 0;
-        const heading = this.storyViewport.querySelector('h1');
         if (scene === '밸브') {
             const valve = document.getElementById('airlock-valve');
-            heading.after(valve.content.firstElementChild.cloneNode(true));
+            this.storyViewport.querySelector('h1').after(valve.content.firstElementChild.cloneNode(true));
         }
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
     }
 
     renderNode(node) {
+        const heading = document.createElement('h1');
+        heading.textContent = node.title;
+        heading.tabIndex = -1;
+        const body = document.createElement('p');
+        body.textContent = node.content;
+        this.storyViewport.replaceChildren(heading, body);
         this.storyViewport.classList.remove('fade-in');
         void this.storyViewport.offsetWidth;
         this.storyViewport.classList.add('fade-in');
-
-        let html = `<h1>${node.title}</h1>`;
-        html += `<p>${node.content}</p>`;
-
-        this.storyViewport.innerHTML = html;
+        this.storyViewport.parentElement.scrollTop = 0;
+        document.getElementById('app-container').scrollTop = 0;
+        heading.focus({ preventScroll: true });
         this.renderActions(node.id, node.actions);
     }
 
     renderActions(nodeId, actions) {
-        this.actionButtons.innerHTML = '';
-
-        if (nodeId === 'start' && this.history.length > 0) {
-            const contBtn = document.createElement('button');
-            const lastNodeId = this.history[this.history.length - 1];
-            contBtn.innerText = "연결된 관측 재개 (CONTINUE)";
-            contBtn.classList.add('quantum-pulse');
-            contBtn.onclick = () => this.loadNode(lastNodeId);
-            this.actionButtons.appendChild(contBtn);
+        this.actionButtons.replaceChildren();
+        const last = this.history.at(-1);
+        if (nodeId === 'start' && last) {
+            const resume = document.createElement('button');
+            resume.textContent = '이어 읽기 · ' + this.data[last.id].title;
+            resume.className = 'quantum-pulse';
+            resume.onclick = () => this.loadNode(last.id, { resume: true });
+            this.actionButtons.append(resume);
         }
-
-        actions.forEach((action, index) => {
+        for (const action of actions) {
             const btn = document.createElement('button');
-            btn.innerText = action.text;
-
-            if (index === 0 && (nodeId !== 'start' || this.history.length === 0)) {
-                btn.classList.add('quantum-pulse');
-            }
-
+            btn.textContent = action.text;
+            if (!this.actionButtons.childElementCount) btn.className = 'quantum-pulse';
             btn.onclick = () => {
-                if (action.onSelect) {
-                    action.onSelect();
-                } else if (action.type === 'collapse') {
-                    this.collapseSuperposition();
-                } else if (action.next) {
-                    this.loadNode(action.next, { standalone: nodeId === 'start' && action.next === 'atom_100' });
-                }
+                if (action.onSelect) action.onSelect();
+                else if (action.type === 'collapse') this.collapseSuperposition();
+                else this.loadNode(action.next, {
+                    standalone: nodeId === 'start' && action.next === 'atom_100',
+                    via: nodeId && nodeId !== 'start' ? nodeId : null
+                });
             };
-            this.actionButtons.appendChild(btn);
-        });
+            this.actionButtons.append(btn);
+        }
     }
 
     collapseSuperposition() {
@@ -178,11 +176,13 @@ class QuantumNarrativeEngine {
         this.storyViewport.classList.add('collapse-effect');
         document.getElementById('app-container').style.animation = 'noiseMovement 0.1s infinite';
 
-        setTimeout(() => {
+        this.mapBtn.disabled = true;
+        this.timer = setTimeout(() => {
             this.storyViewport.classList.remove('collapse-effect');
             document.getElementById('app-container').style.animation = '';
 
             if (this.currentState !== observedState) return;
+            this.mapBtn.disabled = false;
             const randomIdx = Math.floor(Math.random() * observedState.superpositions.length);
             const selected = observedState.superpositions[randomIdx];
             const node = {
@@ -191,203 +191,74 @@ class QuantumNarrativeEngine {
                 actions: [{ text: "계속하기 (관측 완료)", next: selected.next }]
             };
 
-            this.updateIndicators(node, "COLLAPSED");
+            this.stateIndicator.textContent = '확정';
+            this.history.push({ id: selected.next });
+            this.count.textContent = '기록 ' + this.history.length;
+            this.save();
+            node.actions[0].onSelect = () => this.loadNode(selected.next, { resume: true });
             this.renderNode(node);
-        }, 800);
+        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 800);
     }
 
-    updateIndicators(node, forceState = null) {
-        if (forceState) {
-            this.stateIndicator.innerText = `STATE: ${forceState}`;
-        } else {
-            this.stateIndicator.innerText = node.superpositions ? "STATE: SUPERPOSITION" : "STATE: RESOLVED";
-        }
-        this.stateIndicator.style.color = node.superpositions ? "var(--accent-color)" : "#ff00ff";
-    }
-
-    toggleMap(show) {
-        if (show) {
-            this.mapOverlay.classList.remove('hidden');
-            this.quantumMap.render(this.history, (id) => this.handleMapClick(id), (id) => this.handleMapDelete(id));
-        } else {
-            this.mapOverlay.classList.add('hidden');
-        }
-    }
-
-    handleMapClick(nodeId) {
-        this.toggleMap(false);
-        this.loadNode(nodeId);
-    }
-
-    async handleMapDelete(nodeId) {
-        const confirmed = await this.modal.show(
-            "ENTANGLEMENT CUT",
-            `'${nodeId}' 지점의 엔탕글먼트를 절단하시겠습니까? 해당 관측 이력이 영구히 삭제됩니다.`,
-            true
-        );
-
-        if (confirmed) {
-            this.history = this.history.filter(id => id !== nodeId);
-            this.observedAtoms.delete(nodeId);
-            this.saveState();
-            this.quantumMap.render(this.history, (id) => this.handleMapClick(id), (id) => this.handleMapDelete(id));
-        }
-    }
-
-    async confirmRestart() {
-        const confirmed = await this.modal.show(
-            "REALITY RECONSTRUCTION",
-            "현실을 재구축하시겠습니까? 모든 관측 데이터와 엔탕글먼트가 초기화됩니다.",
-            true
-        );
-
-        if (confirmed) {
-            localStorage.clear();
-            location.reload();
+    openMap() {
+        const list = document.getElementById('entanglement-map');
+        const summary = document.getElementById('map-summary');
+        list.replaceChildren();
+        const visited = new Set(this.history.map(item => item.id));
+        const paths = new Set(this.history.map(item => item.via + '/' + item.id));
+        summary.textContent = visited.size
+            ? '읽은 장면 ' + visited.size + '개 · 최근 순서입니다. 장면을 누르면 다시 읽을 수 있습니다.'
+            : '본편을 읽으면 여기에 지나온 장면과 다른 선택이 표시됩니다.';
+        const element = (tag, cls, label) => {
+            const el = document.createElement(tag);
+            el.className = cls;
+            el.textContent = label;
+            return el;
+        };
+        const go = (id, via, echo) => {
+            this.map.close();
+            this.loadNode(id, { via, echo });
+        };
+        this.history.slice().reverse().forEach((entry, offset) => {
+            const index = this.history.length - 1 - offset;
+            const node = this.data[entry.id];
+            const from = Object.hasOwn(this.data, entry.via) ? this.data[entry.via] : null;
+            const chosen = from?.actions?.find(action => action.next === entry.id);
+            const row = element('li', 'stop', '');
+            const title = element('button', 'revisit', (index + 1) + '  ·  ' + node.title);
+            title.onclick = () => go(entry.id, null, entry.echo);
+            const remove = element('button', 'remove-stop', '삭제');
+            remove.setAttribute('aria-label', node.title + ' 방문 기록 한 건 삭제');
+            remove.onclick = () => this.confirm('방문 기록 삭제', '‘' + node.title + '’ 방문 기록 한 건을 지울까요?', () => {
+                this.history.splice(index, 1);
+                if (this.history[index]) this.history[index].via = null;
+                this.save();
+                if (index === this.history.length) {
+                    this.map.close();
+                    this.loadNode('start');
+                } else {
+                    this.count.textContent = '기록 ' + this.history.length;
+                    this.openMap();
+                    document.getElementById('close-map-btn').focus();
+                }
+            });
+            row.append(title, remove);
+            if (chosen) {
+                row.append(element('p', 'taken', from.title + ' → ' + chosen.text));
+                for (const action of from.actions) {
+                    if (!action.next || action.next === 'start' || paths.has(from.id + '/' + action.next)) continue;
+                    const fork = element('button', 'untaken', '다른 선택 · ' + action.text);
+                    fork.onclick = () => go(action.next, from.id, this.history[index - 1]?.echo || null);
+                    row.append(fork);
+                }
+            }
+            list.append(row);
+        });
+        if (!this.map.open) {
+            this.map.showModal();
+            list.scrollTop = 0;
         }
     }
 }
 
-class QuantumMap {
-    constructor(canvasId, storyData) {
-        this.canvas = document.getElementById(canvasId);
-        this.ctx = this.canvas.getContext('2d');
-        this.data = storyData;
-        this.nodeRadius = 15;
-        this.nodes = [];
-        this.onClick = null;
-        this.onDelete = null;
-        this.pressTimer = null;
-
-        this.resize();
-        window.addEventListener('resize', () => this.resize());
-
-        this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-        this.canvas.addEventListener('mouseup', () => clearTimeout(this.pressTimer));
-        this.canvas.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            this.handleNodeAction(e, true);
-        });
-
-        this.canvas.addEventListener('touchstart', (e) => {
-            const touch = e.touches[0];
-            this.pressTimer = setTimeout(() => {
-                this.handleNodeAction(touch, true);
-            }, 800);
-        });
-        this.canvas.addEventListener('touchend', () => clearTimeout(this.pressTimer));
-    }
-
-    resize() {
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-    }
-
-    handleMouseDown(e) {
-        if (e.button === 2) return;
-        this.handleNodeAction(e, e.ctrlKey);
-    }
-
-    handleNodeAction(e, isDeleteAction) {
-        const rect = this.canvas.getBoundingClientRect();
-        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
-        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
-
-        const mouseX = clientX - rect.left;
-        const mouseY = clientY - rect.top;
-
-        const clickedNode = this.nodes.find(node => {
-            const dist = Math.sqrt((node.x - mouseX) ** 2 + (node.y - mouseY) ** 2);
-            return dist < this.nodeRadius + 20;
-        });
-
-        if (clickedNode) {
-            if (isDeleteAction) {
-                if (this.onDelete) this.onDelete(clickedNode.id);
-            } else {
-                if (this.onClick) this.onClick(clickedNode.id);
-            }
-        }
-    }
-
-    render(history, onClick, onDelete) {
-        this.onClick = onClick;
-        this.onDelete = onDelete;
-        const ctx = this.ctx;
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        if (history.length === 0) return;
-
-        this.nodes = history.map((id, i) => {
-            const seed = id.split('_')[1] || i;
-            const jitterX = (Math.sin(seed * 0.5) * 150);
-            const jitterY = (Math.cos(seed * 0.5) * 150);
-
-            return {
-                id,
-                x: (this.canvas.width / 2) + jitterX + (Math.sin(i) * (i * 15)),
-                y: (this.canvas.height / 2) + jitterY + (Math.cos(i) * (i * 15)),
-                title: this.data[id] ? this.data[id].title : id
-            };
-        });
-
-        this.draw();
-    }
-
-    draw() {
-        const ctx = this.ctx;
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        // Draw connections
-        ctx.lineWidth = 1;
-        for (let i = 0; i < this.nodes.length - 1; i++) {
-            const grad = ctx.createLinearGradient(this.nodes[i].x, this.nodes[i].y, this.nodes[i + 1].x, this.nodes[i + 1].y);
-            grad.addColorStop(0, 'rgba(0, 242, 255, 0.4)');
-            grad.addColorStop(1, 'rgba(255, 0, 255, 0.4)');
-
-            ctx.beginPath();
-            ctx.strokeStyle = grad;
-            ctx.setLineDash([5, 5]);
-            ctx.moveTo(this.nodes[i].x, this.nodes[i].y);
-            ctx.lineTo(this.nodes[i + 1].x, this.nodes[i + 1].y);
-            ctx.stroke();
-            ctx.setLineDash([]);
-        }
-
-        // Draw nodes
-        this.nodes.forEach((node, i) => {
-            const isLast = i === this.nodes.length - 1;
-
-            ctx.shadowBlur = isLast ? 30 : 10;
-            ctx.shadowColor = isLast ? '#ff00ff' : 'var(--accent-color)';
-
-            ctx.fillStyle = isLast ? '#fff' : 'var(--accent-color)';
-            ctx.beginPath();
-            ctx.arc(node.x, node.y, isLast ? 8 : 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            if (isLast) {
-                ctx.strokeStyle = '#fff';
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.arc(node.x, node.y, 15, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-            ctx.font = '700 10px Inter';
-            ctx.textAlign = 'center';
-            ctx.fillText(node.title, node.x, node.y + 25);
-
-            if (isLast) {
-                ctx.fillStyle = 'rgba(0, 242, 255, 0.5)';
-                ctx.fillText("(L-CLICK: OBSERVE | R-CLICK: CUT)", node.x, node.y + 38);
-            }
-        });
-    }
-}
-
-window.addEventListener('load', () => {
-    new QuantumNarrativeEngine(STORY_DATA);
-});
+window.addEventListener('load', () => new QuantumNarrativeEngine(STORY_DATA));
